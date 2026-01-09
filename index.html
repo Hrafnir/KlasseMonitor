@@ -1,0 +1,719 @@
+
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Klassestyring – Lydmonitor</title>
+  <style>
+    :root{
+      --bg: #0e0f13;
+      --panel:#171923;
+      --accent:#4F8EF7;
+      --accent2:#F7A83B;
+      --accent3:#35C46A;
+      --text:#E6E8F0;
+      --muted:#B7C0D6;
+      --warning:#FF4D4F;
+      --good:#34D399;
+      --barBg:#1f2937;
+      --barFill:#22d3ee;
+      --barHigh:#ef4444;
+      --barMed:#f59e0b;
+      --barLow:#22c55e;
+    }
+    html, body {
+      height: 100%;
+      background: linear-gradient(135deg, #0e0f13 0%, #0b0c10 100%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial;
+      margin: 0;
+    }
+    .container {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      grid-template-rows: auto auto 1fr;
+      gap: 20px;
+      padding: 24px;
+    }
+    header {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel);
+      border-radius: 16px;
+      padding: 16px 24px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.35);
+    }
+    header h1 {
+      font-size: 2.2rem;
+      margin: 0;
+      letter-spacing: .4px;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    button, select {
+      background: #232633;
+      color: var(--text);
+      border: 1px solid #2d3244;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 1.05rem;
+      cursor: pointer;
+    }
+    button:hover { filter: brightness(1.08); }
+    button.primary { background: var(--accent); border-color: transparent; color:#061124; font-weight: 700; }
+    button.danger { background: var(--warning); border-color: transparent; color:#1a0a0a; font-weight: 700; }
+    .mode {
+      background: var(--panel);
+      border-radius: 16px;
+      padding: 16px 20px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      box-shadow: 0 16px 32px rgba(0,0,0,0.3);
+    }
+    .mode .card {
+      border-radius: 14px;
+      padding: 16px;
+      background: #1a1d27;
+      border: 1px solid #262b3b;
+      position: relative;
+    }
+    .card h3 { margin: 6px 0 10px; font-size: 1.3rem; }
+    .card p { color: var(--muted); margin: 0 0 12px; line-height: 1.4; }
+    .mode .badge {
+      position: absolute; right: 12px; top: 12px; font-weight: 800; font-size: 1.1rem;
+      padding: 4px 10px; border-radius: 999px; color:#0b0c10;
+    }
+    .badge.r1 { background: var(--accent); }
+    .badge.r2 { background: var(--accent2); }
+    .badge.r3 { background: var(--accent3); }
+
+    /* Måler */
+    .meter {
+      background: var(--panel);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 16px 32px rgba(0,0,0,0.3);
+    }
+    .meter header { background: transparent; box-shadow: none; padding: 0; margin-bottom: 10px; }
+    .meter h2 { margin: 0; font-size: 1.6rem; }
+    .level-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: end;
+      gap: 20px;
+    }
+    .bar {
+      width: 100%; height: 48px; background: var(--barBg);
+      border-radius: 14px; overflow: hidden; position: relative;
+    }
+    .bar .fill {
+      position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
+      background: linear-gradient(90deg, #22c55e, #f59e0b 60%, #ef4444 100%);
+      box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+      transition: width 180ms ease;
+    }
+    .bar .threshold {
+      position: absolute; top: 0; bottom: 0; width: 2px; background: #f8fafc66;
+      box-shadow: 0 0 8px #f8fafc99;
+    }
+    .bar .tick {
+      position: absolute; top: 0; bottom: 0; width: 1px; background: #ffffff14;
+    }
+    .readout {
+      font-size: 1.4rem; text-align: right; color: var(--muted);
+    }
+    .stats {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px;
+    }
+    .stat {
+      background: #1a1d27; border: 1px solid #262b3b; border-radius: 12px; padding: 10px 12px;
+    }
+    .stat h4 { margin: 0 0 6px; font-size: 1rem; color: var(--muted); }
+    .stat .big { font-size: 1.8rem; font-weight: 800; }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip {
+      background: #232633; border: 1px solid #2d3244; border-radius: 999px; padding: 6px 10px; font-weight: 700;
+    }
+    .chip.alarm { background: var(--warning); color: #240a0a; border-color: transparent; }
+
+    /* Kalibrering */
+    .settings {
+      background: var(--panel);
+      border-radius: 16px;
+      padding: 16px 20px;
+      box-shadow: 0 16px 32px rgba(0,0,0,0.3);
+      display: grid; grid-template-columns: 1fr; gap: 16px;
+    }
+    .settings .row {
+      display: grid; grid-template-columns: 220px 1fr 90px; gap: 16px; align-items: center;
+      background: #1a1d27; border: 1px solid #262b3b; border-radius: 12px; padding: 12px;
+    }
+    .settings label { font-weight: 700; }
+    .settings input[type="range"] { width: 100%; }
+    .settings .value { text-align: right; color: var(--muted); font-weight: 700; }
+
+    /* Logg */
+    .log {
+      background: var(--panel);
+      border-radius: 16px;
+      padding: 16px 20px;
+      box-shadow: 0 16px 32px rgba(0,0,0,0.3);
+    }
+    .log h2 { margin-top: 0; }
+    .log ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+    .log li {
+      background: #1a1d27; border: 1px solid #262b3b; border-radius: 10px; padding: 10px 12px;
+      display: grid; grid-template-columns: 160px 1fr; gap: 12px;
+    }
+    .ts { color: var(--muted); font-weight: 700; }
+    .event.warn { border-color: #ff4d4f66; }
+    .event.bonus { border-color: #35c46a66; }
+    .event.alarm { border-color: #ff1f1f99; }
+
+    /* Alarm-effekt */
+    .flash {
+      animation: flash 800ms ease-in-out 4;
+    }
+    @keyframes flash {
+      0%, 100% { box-shadow: 0 0 0 rgba(255, 77, 79, 0); }
+      50% { box-shadow: 0 0 40px rgba(255, 77, 79, 0.75); }
+    }
+
+    footer {
+      grid-column: 1 / -1;
+      color: var(--muted);
+      text-align: center;
+      padding: 12px;
+    }
+
+    /* Storskjerm */
+    @media (min-width: 1200px) {
+      header h1 { font-size: 2.6rem; }
+      .readout { font-size: 1.6rem; }
+      .bar { height: 56px; }
+      .stat .big { font-size: 2rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🎛️ Klassestyring – Lydmonitor</h1>
+      <div class="controls">
+        <button id="startBtn" class="primary">Start måling</button>
+        <button id="stopBtn">Stopp</button>
+        <button id="resetBtn">Nullstill</button>
+      </div>
+    </header>
+
+    <!-- Rammer -->
+    <section class="mode">
+      <div class="card" id="card1">
+        <div class="badge r1">Ramme 1</div>
+        <h3>Stille individuell jobbing</h3>
+        <p>Lav terskel – stille nivå forventet. Advarsel ved lite støy.</p>
+        <button class="primary modeBtn" data-mode="1">Aktiver</button>
+      </div>
+      <div class="card" id="card2">
+        <div class="badge r2">Ramme 2</div>
+        <h3>Arbeid med læringspartner</h3>
+        <p>Moderat terskel – småsnakk tillatt.</p>
+        <button class="primary modeBtn" data-mode="2">Aktiver</button>
+      </div>
+      <div class="card" id="card3">
+        <div class="badge r3">Ramme 3</div>
+        <h3>Felles aktivitet</h3>
+        <p>Høy terskel – bevegelse og snakking tillatt.</p>
+        <button class="primary modeBtn" data-mode="3">Aktiver</button>
+      </div>
+    </section>
+
+    <!-- Måler -->
+    <section class="meter">
+      <header>
+        <h2>🎙️ Støynivå (relativt)</h2>
+      </header>
+      <div class="level-row">
+        <div class="bar" id="bar">
+          <div class="fill" id="barFill"></div>
+          <div class="threshold" id="barThreshold"></div>
+          <!-- tick marks -->
+          <div class="tick" style="left:10%"></div>
+          <div class="tick" style="left:20%"></div>
+          <div class="tick" style="left:30%"></div>
+          <div class="tick" style="left:40%"></div>
+          <div class="tick" style="left:50%"></div>
+          <div class="tick" style="left:60%"></div>
+          <div class="tick" style="left:70%"></div>
+          <div class="tick" style="left:80%"></div>
+          <div class="tick" style="left:90%"></div>
+        </div>
+        <div class="readout">
+          Nivå: <span id="levelTxt">0</span> / 100<br/>
+          dBFS: <span id="dbTxt">–∞</span>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <h4>Aktiv ramme</h4>
+          <div class="big" id="modeTxt">—</div>
+          <div class="chips">
+            <span class="chip" id="modeDesc">Velg ramme</span>
+          </div>
+        </div>
+        <div class="stat">
+          <h4>Advarsler</h4>
+          <div class="big" id="warnCount">0</div>
+          <div class="chips" id="warnChips"></div>
+        </div>
+        <div class="stat">
+          <h4>Bonusmerker</h4>
+          <div class="big" id="bonusCount">0</div>
+          <div class="chips" id="bonusChips"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Kalibrering & Avansert -->
+    <section class="settings">
+      <h2>⚙️ Kalibrering</h2>
+      <div class="row">
+        <label for="thr1">Terskel Ramme 1 (følsom)</label>
+        <input type="range" min="5" max="85" step="1" id="thr1">
+        <div class="value"><span id="thr1Val"></span> / 100</div>
+      </div>
+      <div class="row">
+        <label for="thr2">Terskel Ramme 2 (moderat)</label>
+        <input type="range" min="10" max="90" step="1" id="thr2">
+        <div class="value"><span id="thr2Val"></span> / 100</div>
+      </div>
+      <div class="row">
+        <label for="thr3">Terskel Ramme 3 (tolerant)</label>
+        <input type="range" min="20" max="95" step="1" id="thr3">
+        <div class="value"><span id="thr3Val"></span> / 100</div>
+      </div>
+
+      <h3>🔧 Avanserte innstillinger (for stabile advarsler)</h3>
+      <div class="row">
+        <label for="smooth">Glatting (0–0.95)</label>
+        <input type="range" min="0" max="0.95" step="0.01" id="smooth">
+        <div class="value"><span id="smoothVal"></span></div>
+      </div>
+      <div class="row">
+        <label for="interval">Måleintervall (ms)</label>
+        <input type="range" min="100" max="800" step="50" id="interval">
+        <div class="value"><span id="intervalVal"></span> ms</div>
+      </div>
+      <div class="row">
+        <label for="hold">Tid over terskel før advarsel (sek)</label>
+        <input type="range" min="1" max="10" step="1" id="hold">
+        <div class="value"><span id="holdVal"></span> s</div>
+      </div>
+      <div class="row">
+        <label for="cooldown">Pause etter advarsel (sek)</label>
+        <input type="range" min="5" max="60" step="5" id="cooldown">
+        <div class="value"><span id="cooldownVal"></span> s</div>
+      </div>
+      <div class="row">
+        <label for="bonusMin">Bonus uten advarsel (min)</label>
+        <input type="range" min="5" max="20" step="1" id="bonusMin">
+        <div class="value"><span id="bonusMinVal"></span> min</div>
+      </div>
+    </section>
+
+    <!-- Logg -->
+    <section class="log">
+      <h2>📝 Hendelseslogg</h2>
+      <ul id="logList"></ul>
+    </section>
+
+    <footer>
+      Mikrofondata behandles lokalt i nettleseren. Ingen data sendes ut. For best resultat, bruk HTTPS/localhost og en PC med godt plassert mikrofon.
+    </footer>
+  </div>
+
+  <script>
+    // -----------------------------
+    // Tilstandsvariabler
+    // -----------------------------
+    let audioCtx = null, analyser = null, source = null, mediaStream = null;
+    const bufferSize = 2048;
+    let dataArray = null;
+
+    let running = false;
+    let currentMode = 0; // 1,2,3 (rammer)
+    const thresholds = {1: 25, 2: 45, 3: 70}; // default nivå (0–100)
+    let smoothing = 0.80;
+    let intervalMs = 200;
+    let holdMs = 3000;        // tid over terskel før advarsel
+    let cooldownMs = 20000;   // minimum tid mellom advarsler
+    let bonusMinutes = 10;    // minutter uten advarsel for bonus
+
+    let smoothedDb = -100;
+    let level = 0; // 0–100
+    let overMs = 0;
+    let lastWarnAt = 0;
+    let warnCount = 0;
+    let bonusCount = 0;
+    let quietStart = Date.now();
+    let measureTimer = null;
+
+    // -----------------------------
+    // Element-referanser
+    // -----------------------------
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn  = document.getElementById('stopBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const modeBtns = Array.from(document.querySelectorAll('.modeBtn'));
+
+    const barFill = document.getElementById('barFill');
+    const barThreshold = document.getElementById('barThreshold');
+    const levelTxt = document.getElementById('levelTxt');
+    const dbTxt = document.getElementById('dbTxt');
+    const modeTxt = document.getElementById('modeTxt');
+    const modeDesc = document.getElementById('modeDesc');
+    const warnCountEl = document.getElementById('warnCount');
+    const warnChips = document.getElementById('warnChips');
+    const bonusCountEl = document.getElementById('bonusCount');
+    const bonusChips = document.getElementById('bonusChips');
+    const logList = document.getElementById('logList');
+
+    // Slidere
+    const thr1 = document.getElementById('thr1');
+    const thr2 = document.getElementById('thr2');
+    const thr3 = document.getElementById('thr3');
+    const thr1Val = document.getElementById('thr1Val');
+    const thr2Val = document.getElementById('thr2Val');
+    const thr3Val = document.getElementById('thr3Val');
+
+    const smooth = document.getElementById('smooth');
+    const smoothVal = document.getElementById('smoothVal');
+    const interval = document.getElementById('interval');
+    const intervalVal = document.getElementById('intervalVal');
+    const hold = document.getElementById('hold');
+    const holdVal = document.getElementById('holdVal');
+    const cooldown = document.getElementById('cooldown');
+    const cooldownVal = document.getElementById('cooldownVal');
+    const bonusMin = document.getElementById('bonusMin');
+    const bonusMinVal = document.getElementById('bonusMinVal');
+
+    // -----------------------------
+    // Nyttige funksjoner
+    // -----------------------------
+    function nowTs() {
+      const d = new Date();
+      return d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'});
+    }
+    function addLog(text, type='info') {
+      const li = document.createElement('li');
+      li.classList.add('event');
+      if (type==='warn') li.classList.add('warn');
+      if (type==='bonus') li.classList.add('bonus');
+      if (type==='alarm') li.classList.add('alarm');
+
+      const ts = document.createElement('div'); ts.classList.add('ts'); ts.textContent = nowTs();
+      const msg = document.createElement('div'); msg.textContent = text;
+      li.appendChild(ts); li.appendChild(msg);
+      logList.prepend(li);
+    }
+    function saveSettings() {
+      const payload = {
+        thresholds, smoothing, intervalMs, holdMs, cooldownMs, bonusMinutes
+      };
+      localStorage.setItem('lydmonitor_settings', JSON.stringify(payload));
+    }
+    function loadSettings() {
+      const raw = localStorage.getItem('lydmonitor_settings');
+      if (!raw) return;
+      try {
+        const s = JSON.parse(raw);
+        if (s.thresholds) { thresholds[1]=s.thresholds[1]; thresholds[2]=s.thresholds[2]; thresholds[3]=s.thresholds[3]; }
+        if (typeof s.smoothing === 'number') smoothing = s.smoothing;
+        if (typeof s.intervalMs === 'number') intervalMs = s.intervalMs;
+        if (typeof s.holdMs === 'number') holdMs = s.holdMs;
+        if (typeof s.cooldownMs === 'number') cooldownMs = s.cooldownMs;
+        if (typeof s.bonusMinutes === 'number') bonusMinutes = s.bonusMinutes;
+      } catch(e) { console.warn('Kunne ikke laste settings', e); }
+    }
+    function updateSlidersFromState() {
+      thr1.value = thresholds[1]; thr2.value = thresholds[2]; thr3.value = thresholds[3];
+      thr1Val.textContent = thresholds[1]; thr2Val.textContent = thresholds[2]; thr3Val.textContent = thresholds[3];
+      smooth.value = smoothing; smoothVal.textContent = smoothing.toFixed(2);
+      interval.value = intervalMs; intervalVal.textContent = intervalMs;
+      hold.value = Math.round(holdMs/1000); holdVal.textContent = Math.round(holdMs/1000);
+      cooldown.value = Math.round(cooldownMs/1000); cooldownVal.textContent = Math.round(cooldownMs/1000);
+      bonusMin.value = bonusMinutes; bonusMinVal.textContent = bonusMinutes;
+    }
+
+    function setMode(m) {
+      currentMode = m;
+      const desc = {
+        1: 'Stille individuell jobbing',
+        2: 'Læringspartner – småsnakk tillatt',
+        3: 'Felles aktivitet – mer rom for lyd'
+      }[m];
+      modeTxt.textContent = `Ramme ${m}`;
+      modeDesc.textContent = desc;
+      // Flytt terskelmarkering
+      const thr = thresholds[m];
+      barThreshold.style.left = `${thr}%`;
+      // Vis aktiv kort med subtil effekt
+      ['card1','card2','card3'].forEach((id,idx) => {
+        const el = document.getElementById(id);
+        el.style.outline = (idx+1===m) ? '2px solid #8ab4f8' : 'none';
+      });
+      addLog(`Aktivert Ramme ${m} (${desc}).`, 'info');
+      saveSettings();
+    }
+
+    function resetAll() {
+      warnCount = 0;
+      bonusCount = 0;
+      lastWarnAt = 0;
+      quietStart = Date.now();
+      overMs = 0;
+      updateStatsUI();
+      addLog('Nullstilt advarsler og bonusmerker.', 'info');
+    }
+
+    function updateStatsUI() {
+      warnCountEl.textContent = warnCount;
+      bonusCountEl.textContent = bonusCount;
+      // Vise chips:
+      warnChips.innerHTML = '';
+      for (let i=0;i<warnCount;i++) {
+        const span = document.createElement('span');
+        span.className = 'chip alarm';
+        span.textContent = '⚠️';
+        warnChips.appendChild(span);
+      }
+      bonusChips.innerHTML = '';
+      for (let i=0;i<bonusCount;i++) {
+        const span = document.createElement('span');
+        span.className = 'chip';
+        span.textContent = '🏅';
+        bonusChips.appendChild(span);
+      }
+    }
+
+    // -----------------------------
+    // Lyd: alarm og fanfare (Web Audio)
+    // -----------------------------
+    function playBeep(f=880, ms=400, vol=0.3) {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.value = f;
+      gain.gain.value = vol;
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start();
+      setTimeout(()=>{osc.stop();}, ms);
+    }
+    function playAlarm() {
+      addLog('ALARM: 3 advarsler nådd!', 'alarm');
+      document.querySelector('.meter').classList.add('flash');
+      // Beep-mønster
+      const seq = [880, 880, 660, 660, 990];
+      seq.forEach((f, i) => setTimeout(()=>playBeep(f, 250, 0.35), i*280));
+      setTimeout(()=>document.querySelector('.meter').classList.remove('flash'), 2500);
+    }
+    function playFanfare() {
+      addLog('🎉 Fanfare: 3 bonusmerker nådd!', 'bonus');
+      // Enkel liten fanfare i dur
+      const notes = [
+        {f: 523, d: 220}, // C5
+        {f: 659, d: 220}, // E5
+        {f: 784, d: 220}, // G5
+        {f: 1046, d: 420} // C6
+      ];
+      let t=0;
+      notes.forEach(n=>{
+        setTimeout(()=>playBeep(n.f, n.d, 0.25), t);
+        t += n.d + 40;
+      });
+    }
+
+    // -----------------------------
+    // Måling og advarselslogikk
+    // -----------------------------
+    function computeLevel() {
+      analyser.getFloatTimeDomainData(dataArray);
+      // RMS
+      let sum = 0;
+      for (let i=0; i<dataArray.length; i++) {
+        const v = dataArray[i];
+        sum += v*v;
+      }
+      const rms = Math.sqrt(sum / dataArray.length) || 0.000001;
+      let db = 20 * Math.log10(rms); // dBFS (relativt)
+      if (!isFinite(db)) db = -100;
+      smoothedDb = smoothing * smoothedDb + (1 - smoothing) * db;
+      // Map dBFS (-100..0) til 0–100 for visning
+      const mapped = Math.max(0, Math.min(100, Math.round(smoothedDb + 100)));
+      level = mapped;
+      return {db: smoothedDb, level};
+    }
+
+    function issueWarning() {
+      const sinceLast = Date.now() - lastWarnAt;
+      if (sinceLast < cooldownMs) return; // respekter pause
+      warnCount += 1;
+      lastWarnAt = Date.now();
+      quietStart = Date.now(); // reset bonusklokke
+      overMs = 0;              // reset hold
+      updateStatsUI();
+      addLog(`Advarsel #${warnCount} (støy over terskel)`, 'warn');
+      if (warnCount >= 3) {
+        playAlarm();
+      } else {
+        playBeep(740, 200, 0.25); // kort varsel
+      }
+    }
+
+    function checkBonus() {
+      const neededMs = bonusMinutes * 60 * 1000;
+      const span = Date.now() - quietStart;
+      if (span >= neededMs) {
+        bonusCount += 1;
+        updateStatsUI();
+        addLog(`Bonus-merke #${bonusCount}: ${bonusMinutes} min uten advarsel.`, 'bonus');
+        quietStart = Date.now(); // start ny periode
+        // Fanfare ved hver tredje bonus
+        if (bonusCount % 3 === 0) {
+          playFanfare();
+        } else {
+          playBeep(1046, 180, 0.25); // liten ping
+        }
+      }
+    }
+
+    function updateUI(db, lvl) {
+      // Bar og terskel
+      barFill.style.width = `${lvl}%`;
+      barThreshold.style.left = `${thresholds[currentMode] || 0}%`;
+      levelTxt.textContent = `${lvl}`;
+      dbTxt.textContent = `${db.toFixed(1)} dBFS`;
+
+      // Fargeindikasjon
+      const thr = thresholds[currentMode] || 0;
+      if (lvl < Math.max(10, thr - 10)) {
+        barFill.style.background = `linear-gradient(90deg, ${getComputedStyle(document.documentElement).getPropertyValue('--barLow')}, ${getComputedStyle(document.documentElement).getPropertyValue('--barLow')})`;
+      } else if (lvl < thr) {
+        barFill.style.background = `linear-gradient(90deg, ${getComputedStyle(document.documentElement).getPropertyValue('--barMed')}, ${getComputedStyle(document.documentElement).getPropertyValue('--barMed')})`;
+      } else {
+        barFill.style.background = `linear-gradient(90deg, ${getComputedStyle(document.documentElement).getPropertyValue('--barHigh')}, ${getComputedStyle(document.documentElement).getPropertyValue('--barHigh')})`;
+      }
+
+      // Oppdater "aktiv ramme"-tekst hvis ikke satt
+      if (!currentMode) {
+        modeTxt.textContent = '—';
+        modeDesc.textContent = 'Velg ramme';
+      }
+    }
+
+    function measureTick() {
+      const {db, level: lvl} = computeLevel();
+      updateUI(db, lvl);
+
+      // Over-terskel hold
+      const thr = thresholds[currentMode] || 100;
+      if (lvl >= thr) {
+        overMs += intervalMs;
+        if (overMs >= holdMs) {
+          issueWarning();
+        }
+      } else {
+        overMs = 0;
+      }
+
+      // Bonuslogikk
+      checkBonus();
+    }
+
+    async function start() {
+      if (running) return;
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            channelCount: 1,
+            echoCancellation: true,
+            noiseSuppression: false,
+            autoGainControl: false
+          }
+        });
+        source = audioCtx.createMediaStreamSource(mediaStream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = bufferSize;
+        dataArray = new Float32Array(analyser.fftSize);
+        source.connect(analyser);
+
+        running = true;
+        measureTimer = setInterval(measureTick, intervalMs);
+        quietStart = Date.now(); // start bonusperiode
+        addLog('Måling startet. Mikrofon aktiv.', 'info');
+
+      } catch (e) {
+        addLog('Kunne ikke starte mikrofon. Sjekk tillatelser/HTTPS.', 'alarm');
+        console.error(e);
+        alert('Kunne ikke få tilgang til mikrofonen. Sørg for HTTPS eller localhost, og gi nettleseren tillatelse.');
+      }
+    }
+
+    function stop() {
+      if (!running) return;
+      running = false;
+      clearInterval(measureTimer);
+      measureTimer = null;
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(t=>t.stop());
+        mediaStream = null;
+      }
+      if (audioCtx) {
+        audioCtx.close();
+        audioCtx = null;
+      }
+      addLog('Måling stoppet. Mikrofon frigjort.', 'info');
+    }
+
+    // -----------------------------
+    // Event handlers
+    // -----------------------------
+    startBtn.addEventListener('click', start);
+    stopBtn.addEventListener('click', stop);
+    resetBtn.addEventListener('click', resetAll);
+
+    modeBtns.forEach(btn=>{
+      btn.addEventListener('click', () => {
+        setMode(parseInt(btn.dataset.mode, 10));
+      });
+    });
+
+    // Slidere oppdaterer state + lagrer
+    thr1.addEventListener('input', ()=>{ thresholds[1]=parseInt(thr1.value,10); thr1Val.textContent=thr1.value; saveSettings(); if (currentMode===1) barThreshold.style.left = `${thresholds[1]}%`; });
+    thr2.addEventListener('input', ()=>{ thresholds[2]=parseInt(thr2.value,10); thr2Val.textContent=thr2.value; saveSettings(); if (currentMode===2) barThreshold.style.left = `${thresholds[2]}%`; });
+    thr3.addEventListener('input', ()=>{ thresholds[3]=parseInt(thr3.value,10); thr3Val.textContent=thr3.value; saveSettings(); if (currentMode===3) barThreshold.style.left = `${thresholds[3]}%`; });
+
+    smooth.addEventListener('input', ()=>{ smoothing=parseFloat(smooth.value); smoothVal.textContent=smoothing.toFixed(2); saveSettings(); });
+    interval.addEventListener('input', ()=>{ intervalMs=parseInt(interval.value,10); intervalVal.textContent=intervalMs; if (measureTimer){ clearInterval(measureTimer); measureTimer=setInterval(measureTick, intervalMs); } saveSettings(); });
+    hold.addEventListener('input', ()=>{ holdMs=parseInt(hold.value,10)*1000; holdVal.textContent=hold.value; saveSettings(); });
+    cooldown.addEventListener('input', ()=>{ cooldownMs=parseInt(cooldown.value,10)*1000; cooldownVal.textContent=cooldown.value; saveSettings(); });
+    bonusMin.addEventListener('input', ()=>{ bonusMinutes=parseInt(bonusMin.value,10); bonusMinVal.textContent=bonusMinutes; saveSettings(); });
+
+    // Init
+    loadSettings();
+    updateSlidersFromState();
+    setMode(1); // start i Ramme 1
+
+  </script>
+</body>
+</html>
+``
